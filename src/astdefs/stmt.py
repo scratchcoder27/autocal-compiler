@@ -164,6 +164,7 @@ class While(Stmt):
     condition: Expr
     body: Stmt
     label: str
+    update: Expr | None = None   # runs after the body, on continue and normal fall-through
 
     def accept(self, visitor):
         return visitor.visit_while_stmt(self)

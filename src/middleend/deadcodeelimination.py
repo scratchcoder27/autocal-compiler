@@ -2,6 +2,7 @@ from astdefs.ast_nodes import Assembly, Block, Function, VariableDeclaration, Pr
 from astdefs.stmt import *
 from astdefs.expr import *
 
+
 class DeadFunctionEliminationPass(StmtVisitor, ExprVisitor):
     def __init__(self, call_graph: dict[str, set[str]]):
         self.call_graph = call_graph
@@ -35,7 +36,9 @@ class DeadFunctionEliminationPass(StmtVisitor, ExprVisitor):
 
     def visit_function_stmt(self, stmt: Function):
         body = stmt.body.accept(self)
-        return Function(stmt.name, stmt.params, stmt.datatype, body, location=stmt.location)
+        return Function(
+            stmt.name, stmt.params, stmt.datatype, body, location=stmt.location
+        )
 
     def visit_return_stmt(self, stmt):
         new_expr = stmt.expression.accept(self) if stmt.expression else None
@@ -81,11 +84,9 @@ class DeadFunctionEliminationPass(StmtVisitor, ExprVisitor):
     def visit_while_stmt(self, stmt: While):
         new_cond = stmt.condition.accept(self)
         new_body = stmt.body.accept(self)
+        new_update = stmt.update.accept(self) if stmt.update is not None else None
         return While(
-            new_cond,
-            new_body,
-            stmt.label,
-            location=stmt.location,
+            new_cond, new_body, stmt.label, update=new_update, location=stmt.location
         )
 
     def visit_dowhile_stmt(self, stmt: DoWhile):
@@ -127,26 +128,34 @@ class DeadFunctionEliminationPass(StmtVisitor, ExprVisitor):
         )
 
     def visit_switch_stmt(self, stmt):
-        return Switch(stmt.expression.accept(self),
-                    [c.accept(self) for c in stmt.cases],
-                    location=stmt.location)
+        return Switch(
+            stmt.expression.accept(self),
+            [c.accept(self) for c in stmt.cases],
+            location=stmt.location,
+        )
 
     def visit_switchcase_stmt(self, stmt):
-        return SwitchCase(stmt.value.accept(self), stmt.body.accept(self),
-                        location=stmt.location)
+        return SwitchCase(
+            stmt.value.accept(self), stmt.body.accept(self), location=stmt.location
+        )
 
     def visit_except_stmt(self, stmt):
-        return Except(stmt.code.accept(self), stmt.body.accept(self), location=stmt.location)
+        return Except(
+            stmt.code.accept(self), stmt.body.accept(self), location=stmt.location
+        )
 
     def visit_try_stmt(self, stmt):
-        return Try(stmt.body.accept(self),
-                [h.accept(self) for h in stmt.handlers],
-                location=stmt.location)
+        return Try(
+            stmt.body.accept(self),
+            [h.accept(self) for h in stmt.handlers],
+            location=stmt.location,
+        )
 
     def visit_catchclause_stmt(self, stmt):
         code = stmt.code.accept(self) if stmt.code is not None else None
-        return CatchClause(code, stmt.is_any, stmt.name, stmt.body.accept(self),
-                        location=stmt.location)
+        return CatchClause(
+            code, stmt.is_any, stmt.name, stmt.body.accept(self), location=stmt.location
+        )
 
     def visit_functiondeclarationstmt_stmt(self, stmt):
         return stmt

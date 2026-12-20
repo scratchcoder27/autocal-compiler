@@ -70,7 +70,7 @@ class TypeCheckingPass(StmtVisitor, ExprVisitor):
         self.scope.define_funct(func_name, stmt.datatype)
 
     def check(self, program, options):
-        self.explicit_conversions : bool = options.get("explicit_conversions", "false").lower() == "true"
+        self.explicit_conversions : bool = options.get("explicit_conversions", "true").lower() == "true"
         self.ignore_errors: bool = options.get("autocal_ignore_errors", "false").lower() == "true"
 
         for item in program.stmts:
@@ -245,12 +245,9 @@ class TypeCheckingPass(StmtVisitor, ExprVisitor):
     def visit_while_stmt(self, stmt):
         new_cond = stmt.condition.accept(self)
         new_body = stmt.body.accept(self)
-        return While(
-            new_cond,
-            new_body,
-            stmt.label,
-            location=stmt.location,
-        )
+        new_update = stmt.update.accept(self) if stmt.update is not None else None
+        return While(new_cond, new_body, stmt.label,
+                    update=new_update, location=stmt.location)
 
     def visit_dowhile_stmt(self, stmt):
         new_cond = stmt.condition.accept(self)
@@ -672,7 +669,7 @@ class TypeCheckingPass(StmtVisitor, ExprVisitor):
             exp.datatype = Datatypes.FLOAT
         
         elif expr.type in {TokenType.LENGTH, TokenType.SPLITCOUNT}:
-            expr.datatype = Datatypes.INT
+            exp.datatype = Datatypes.INT
         
         if expr.type in (TokenType.STRING_CAST, TokenType.INT_CAST, TokenType.FLOAT_CAST) and not self.explicit_conversions:
             obj = exp.val

@@ -73,16 +73,13 @@ class LoopLabellingPass(StmtVisitor, ExprVisitor):
         self.break_stack.append(self.loop_number)
 
         new_body = stmt.body.accept(self)
+        new_update = stmt.update.accept(self) if stmt.update is not None else None
 
         self.break_stack.pop()
         self.loop_stack.pop()
 
-        return While(
-            new_cond,
-            new_body,
-            self.loop_number,
-            location=stmt.location,
-        )
+        return While(new_cond, new_body, self.loop_number,
+                    update=new_update, location=stmt.location)
 
     def visit_dowhile_stmt(self, stmt):
         new_cond = stmt.condition.accept(self)

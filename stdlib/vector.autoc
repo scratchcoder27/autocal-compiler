@@ -11,6 +11,10 @@
     var name&idx = 0 \n \
     var name = "␀"
 
+#define VECTOR_CLEAR(name) \
+    name = "␀" \n \
+    name&idx = 0
+
 #define VECTOR_APPEND(name, val) \
     name += VECTOR_SEPARATOR + toStr(val) \n \
     name&idx++

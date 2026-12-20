@@ -8,7 +8,11 @@
     var name = array_pad("␀", name&size) \n \
     var name&idx = 0 \n \
     var name&setpos = 0 \n \
-    var name&setval = ""
+    var name&setval = "x"
+
+#define ARRAY_CLEAR(name) \
+    name = array_pad("␀", name&size) \n \
+    name&idx = 0
 
 #define ARRAY_APPEND(name, val) \
     name += array_pad(toStr(val), name&size) \n \

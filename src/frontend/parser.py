@@ -255,10 +255,11 @@ class Parser:
                         init_expr,
                         While(
                             test_expr,
-                            Block([for_body, update_expr], location=loc),
+                            for_body,
                             None,
+                            update=update_expr,
                             location=loc,
-                        )
+                        ),
                     ],
                     location=loc,
                 )

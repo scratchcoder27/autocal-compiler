@@ -50,10 +50,12 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
         self.temp_var = 0
         self.label_count = 0
         self.program : list[tuple[str, list[str | int]]] = []
+        self.uninitialised: set[str] = set()
 
         self.pending_protect: list[str] = []
 
         self.return_label_count = 0
+        self.fn_prefix = ""
 
         self.MAX_FUNCTION_LABEL_SIZE = 3 # digits (not counting the "f" prefix)
 
@@ -63,7 +65,6 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
 
         self.try_stack: list[str] = []
 
-        _NO_CHECK = (Null, Break, Continue, Return, Function, FunctionDeclarationStmt)
         self.warnings = {
             "stackCorruption": False
         }
@@ -84,10 +85,16 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
         scope = self.scopes
         while scope is not None and scope.parent is not None:
             names.extend(
-                [f"{name}_{var.modifier}" for name, var in scope.variables.items()]
+                [self._machine_name(var) for var in scope.variables.values()]
             )
             scope = scope.parent
         return names
+
+    def _define_var(self, name, dtype, modifier):
+        self.scopes.define(name, Variable(name, dtype, modifier, self.fn_prefix))
+
+    def _machine_name(self, variable) -> str:
+        return f"{variable.prefix}{variable.name}_{variable.modifier}"
 
     def _eval_expr(self, expr: Expr) -> str:
         if isinstance(expr, (Constant)):
@@ -110,10 +117,9 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
             outer_variable = self.scopes.parent.resolve(name)
             return outer_variable.modifier + 1
         return 0
-
+    
     def _mangled_name(self, name) -> str:
-        variable = self.scopes.resolve(name)
-        return f"{name}_{variable.modifier}"
+        return self._machine_name(self.scopes.resolve(name))
 
     def _arith_opcode(self, datatype) -> str:
         return "evalr" if datatype is Datatypes.INT else "eval"
@@ -335,25 +341,30 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
         self.add_stmt("dest", f"f_{function.name}")
 
         saved_try, self.try_stack = self.try_stack, []
+        saved_prefix = self.fn_prefix
+        self.fn_prefix = f"{function.name}_"
 
-        self.scopes = Scope(self.scopes)   # dedicated function scope for params
+        self.scopes = Scope(self.scopes)
         for param, param_type in function.params:
             var_name = param.lexeme
             modifier = self._next_modifier(var_name)
-            self.scopes.define(var_name, Variable(var_name, param_type, modifier))
+            self._define_var(var_name, param_type, modifier)
             self.add_stmt("pop")
-            self.add_stmt("save", f"{var_name}_{modifier}")
+            self.add_stmt("save", self._mangled_name(var_name))
 
         function.body.accept(self)
 
-        self.scopes = self.scopes.parent 
+        self.scopes = self.scopes.parent
         self.try_stack = saved_try
+        self.fn_prefix = saved_prefix
 
         self.add_stmt("dest", skip_lbl)
 
     def visit_block_stmts(self, block : Block):
         self.scopes = Scope(self.scopes)
         for item in block.body:
+            if isinstance(item, UpdateExpr):
+                item.isPrefix = True
             item.accept(self)
             if self.try_stack and not isinstance(item, _NO_CHECK):
                 self._emit_error_check()
@@ -381,44 +392,51 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
     # MARK: looping
     def visit_while_stmt(self, stmt: While):
         const_val = self._constant_bool_value(stmt.condition)
-
         if const_val is False:
             return
 
         start_lbl = self.next_label("while_start")
-        end_lbl = self.next_label("while_end")
+        cont_lbl  = self.next_label("while_continue")
+        end_lbl   = self.next_label("while_end")
 
         self.add_stmt("dest", start_lbl)
-
         if const_val is None:
-            self.generate_truthiness(stmt.condition) # Injects 'true'/'false' directly
+            self.generate_truthiness(stmt.condition)
             self.add_stmt("jmpnot", end_lbl)
-        self.loops.append({"start": start_lbl, "end": end_lbl})
-        stmt.body.accept(self)
-        self.add_stmt("jmp", start_lbl)
 
-        self.add_stmt("dest", end_lbl)
+        self.loops.append({"start": start_lbl, "continue": cont_lbl, "end": end_lbl})
+        stmt.body.accept(self)
         self.loops.pop()
+
+        self.add_stmt("dest", cont_lbl)
+        if stmt.update is not None:
+            if isinstance(stmt.update, UpdateExpr):
+                stmt.update.isPrefix = True
+            stmt.update.accept(self)
+
+        self.add_stmt("jmp", start_lbl)
+        self.add_stmt("dest", end_lbl)
 
     def visit_dowhile_stmt(self, stmt: DoWhile):
         const_val = self._constant_bool_value(stmt.condition)
 
         start_lbl = self.next_label("dowhile_start")
-        end_lbl = self.next_label("dowhile_end")
-        
-        self.add_stmt("dest", start_lbl)
-        self.loops.append({"start": start_lbl, "end": end_lbl})
-        
-        stmt.body.accept(self)
+        cont_lbl  = self.next_label("dowhile_continue")
+        end_lbl   = self.next_label("dowhile_end")
 
+        self.add_stmt("dest", start_lbl)
+        self.loops.append({"start": start_lbl, "continue": cont_lbl, "end": end_lbl})
+        stmt.body.accept(self)
+        self.loops.pop()
+
+        self.add_stmt("dest", cont_lbl)
         if const_val is True:
             self.add_stmt("jmp", start_lbl)
         elif const_val is None:
-            self.generate_truthiness(stmt.condition) # Injects 'true'/'false' directly
+            self.generate_truthiness(stmt.condition)
             self.add_stmt("jmpif", start_lbl)
 
         self.add_stmt("dest", end_lbl)
-        self.loops.pop()
     
     def visit_null_stmt(self, stmt : Null):
         # self.add_stmt("nop")
@@ -434,8 +452,8 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
     
     def visit_continue_stmt(self, stmt: Continue):
         for loop in reversed(self.loops):
-            if loop["start"] is not None:
-                self.add_stmt("jmp", loop["start"])
+            if loop.get("continue") is not None:
+                self.add_stmt("jmp", loop["continue"])
                 return
         raise CodeGenException("Continue statement outside of a loop.", *stmt.location)
     
@@ -451,9 +469,9 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
                 f"Variable {name} is already defined.",
                 *stmt.name.location,
             )
-        
+
         modifier = self._next_modifier(name)
-        self.scopes.define(name, Variable(name, None, modifier))
+        self._define_var(name, None, modifier)
         mangled = self._mangled_name(name)
 
         if stmt.init is not None:
@@ -554,9 +572,14 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
         # resolve handler names up front
         names, seen = [], set()
         for h in stmt.handlers:
-            if h.is_any:
-                names.append(None)
-                continue
+            if h.name is not None:
+                self.scopes = Scope(self.scopes)
+                var = h.name.lexeme
+                modifier = self._next_modifier(var)
+                self._define_var(var, Datatypes.STRING, modifier)
+                self.add_stmt("load", "last_error")
+                self.add_stmt("save", self._mangled_name(var))
+                
             if not isinstance(h.code, Constant) or h.code.value.type is not TokenType.INT:
                 raise CodeGenException("Catch number must be an integer literal", *h.location)
             entry = AUTOCAL_STATUSES.get(h.code.value.literal)
@@ -672,7 +695,10 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
     
     # MARK: EXPRESSIONS
     def visit_expression_stmt(self, stmt):
-        stmt.expression.accept(self)
+        expr = stmt.expression
+        if isinstance(expr, UpdateExpr): # small optimisation
+            expr.isPrefix = True
+        expr.accept(self)
 
     # MARK: function
     def visit_functioncall_expr(self, expr : FunctionCall):
@@ -802,16 +828,19 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
         self.add_stmt("save", mangled)
         return mangled
 
-    def visit_updateexpr_expr(self, expr: UpdateExpr):
-        name = expr.argument.name.lexeme
-        mangled = self._mangled_name(name)
+    def visit_updateexpr_expr(self, expr):
+        mangled = self._mangled_name(expr.argument.name.lexeme)
+        old = None
+        if not expr.isPrefix:
+            old = self.next_tmp()
+            self.add_stmt("load", mangled)
+            self.add_stmt("save", old)
         
-        # Handles ++ and --
         operator = "+" if expr.operator.lexeme == "++" else "-"
-        opcode = self._arith_opcode(expr.datatype)
-        self.add_stmt(opcode, f"${mangled}$ {operator} 1")
+        self.add_stmt(self._arith_opcode(expr.datatype), f"${mangled}$ {operator} 1")
         self.add_stmt("save", mangled)
-        return mangled
+
+        return mangled if expr.isPrefix else old
     
     # MARK: conditional
     def visit_conditional_expr(self, expr : Conditional):
@@ -845,14 +874,11 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
 
     def visit_inbuiltfunctionarg1_expr(self, expr : InbuiltFunctionArg1):
         if expr.type is TokenType.STRING_CAST:
-            return self._eval_expr(expr.val)
+            return expr.val.accept(self)
 
         if expr.type in (TokenType.INT_CAST, TokenType.FLOAT_CAST):
-            if not self.explicit_conversions: # else ignore, used only for typechecking
-                return self._eval_expr(expr.val)
-
-            if expr.val.datatype is expr.datatype:
-                return self._eval_expr(expr.val)
+            if not self.explicit_conversions or expr.val.datatype is expr.datatype:
+                return expr.val.accept(self)
 
             result_val = self.next_tmp()
             val = self._resolve_operand(expr.val)

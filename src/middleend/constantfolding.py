@@ -15,7 +15,6 @@ class SemanticError(Exception):
         self.file_no = file_no
         self.line_no = line_no
 
-        
 
 class ConstantFoldingPass(StmtVisitor, ExprVisitor):
     def __init__(self):
@@ -26,16 +25,17 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
             TokenType.SLASH: operator.truediv,
         }
 
-
     def fold(self, program):
         return Program(
             [stmt.accept(self) for stmt in program.stmts],
         )
-    
+
     # MARK: Statments
-    def visit_function_stmt(self, stmt : Function):
+    def visit_function_stmt(self, stmt: Function):
         body = stmt.body.accept(self)
-        return Function(stmt.name, stmt.params, stmt.datatype, body, location=stmt.location)
+        return Function(
+            stmt.name, stmt.params, stmt.datatype, body, location=stmt.location
+        )
 
     def visit_return_stmt(self, stmt):
         new_expr = stmt.expression.accept(self) if stmt.expression else None
@@ -72,19 +72,15 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
             location=stmt.location,
         )
 
-    def visit_while_stmt(self, stmt : While):
+    def visit_while_stmt(self, stmt: While):
         new_cond = stmt.condition.accept(self)
-
         new_body = stmt.body.accept(self)
-
+        new_update = stmt.update.accept(self) if stmt.update is not None else None
         return While(
-            new_cond,
-            new_body,
-            stmt.label,
-            location=stmt.location,
+            new_cond, new_body, stmt.label, update=new_update, location=stmt.location
         )
 
-    def visit_dowhile_stmt(self, stmt : DoWhile):
+    def visit_dowhile_stmt(self, stmt: DoWhile):
         new_cond = stmt.condition.accept(self)
 
         new_body = stmt.body.accept(self)
@@ -97,12 +93,12 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
         )
 
     def visit_break_stmt(self, stmt):
-       return stmt
+        return stmt
 
     def visit_continue_stmt(self, stmt):
         return stmt
-    
-    def visit_inbuiltprocedurearg1_stmt(self, stmt : InbuiltProcedureArg1):
+
+    def visit_inbuiltprocedurearg1_stmt(self, stmt: InbuiltProcedureArg1):
         expr = stmt.val.accept(self)
         return InbuiltProcedureArg1(stmt.type, expr, location=stmt.location)
 
@@ -125,36 +121,40 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
         )
 
     def visit_switch_stmt(self, stmt):
-        return Switch(stmt.expression.accept(self),
-                    [c.accept(self) for c in stmt.cases],
-                    location=stmt.location)
+        return Switch(
+            stmt.expression.accept(self),
+            [c.accept(self) for c in stmt.cases],
+            location=stmt.location,
+        )
 
     def visit_switchcase_stmt(self, stmt):
-        return SwitchCase(stmt.value.accept(self), stmt.body.accept(self),
-                        location=stmt.location)
+        return SwitchCase(
+            stmt.value.accept(self), stmt.body.accept(self), location=stmt.location
+        )
 
     def visit_except_stmt(self, stmt):
-        return Except(stmt.code.accept(self), stmt.body.accept(self), location=stmt.location)
+        return Except(
+            stmt.code.accept(self), stmt.body.accept(self), location=stmt.location
+        )
 
     def visit_try_stmt(self, stmt):
-        return Try(stmt.body.accept(self),
-                [h.accept(self) for h in stmt.handlers],
-                location=stmt.location)
+        return Try(
+            stmt.body.accept(self),
+            [h.accept(self) for h in stmt.handlers],
+            location=stmt.location,
+        )
 
     def visit_catchclause_stmt(self, stmt):
         code = stmt.code.accept(self) if stmt.code is not None else None
-        return CatchClause(code, stmt.is_any, stmt.name, stmt.body.accept(self),
-                        location=stmt.location)
+        return CatchClause(
+            code, stmt.is_any, stmt.name, stmt.body.accept(self), location=stmt.location
+        )
 
     # MARK: Expressions
 
-    def visit_functioncall_expr(self, expr : FunctionCall):
+    def visit_functioncall_expr(self, expr: FunctionCall):
         params = [param.accept(self) for param in expr.params]
-        obj = FunctionCall(
-            name = expr.name,
-            params = params,
-            location=expr.location
-        )
+        obj = FunctionCall(name=expr.name, params=params, location=expr.location)
         obj.datatype = expr.datatype
         return obj
 
@@ -196,7 +196,7 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
         obj.datatype = expr.datatype
         return obj
 
-    def visit_unaryexpr_expr(self, expr : UnaryExpr):
+    def visit_unaryexpr_expr(self, expr: UnaryExpr):
         new_operand = expr.expression.accept(self)
 
         if isinstance(expr.expression, Constant):
@@ -212,12 +212,21 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
                     val = int(val) if expr.datatype is Datatypes.INT else float(val)
 
                     val = Token(
-                        TokenType.INT if expr.datatype is Datatypes.INT else TokenType.FLOAT,
-                        str(val), val, expr.location[0], expr.location[1],
+                        (
+                            TokenType.INT
+                            if expr.datatype is Datatypes.INT
+                            else TokenType.FLOAT
+                        ),
+                        str(val),
+                        val,
+                        expr.location[0],
+                        expr.location[1],
                     )
 
             if val is not None and isinstance(val, Token):
-                return Constant(val, location=expr.location)
+                folded = Constant(val, location=expr.location)
+                folded.datatype = expr.datatype
+                return folded
 
         obj = UnaryExpr(
             expr.operator,
@@ -227,21 +236,37 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
         obj.datatype = expr.datatype
         return obj
 
-    def visit_binaryexpr_expr(self, expr : BinaryExpr):
-        new_left : Expr = expr.left.accept(self)
-        new_right : Expr = expr.right.accept(self)
+    def visit_binaryexpr_expr(self, expr: BinaryExpr):
+        new_left: Expr = expr.left.accept(self)
+        new_right: Expr = expr.right.accept(self)
 
         if isinstance(new_left, Constant) and isinstance(new_right, Constant):
             val = None
             if expr.datatype is Datatypes.STRING:
                 if expr.operator.type is TokenType.PLUS:
-                    new_str = str(new_left.value.lexeme.strip("\"")) + str(new_right.value.lexeme.strip("\""))
-                    val = Token(TokenType.STRING, lexeme=f"\"{new_str}\"", literal=new_str, line_no=expr.location[0], file_no=expr.location[1])
+                    new_str = str(new_left.value.lexeme.strip('"')) + str(
+                        new_right.value.lexeme.strip('"')
+                    )
+                    val = Token(
+                        TokenType.STRING,
+                        lexeme=f'"{new_str}"',
+                        literal=new_str,
+                        line_no=expr.location[0],
+                        file_no=expr.location[1],
+                    )
 
-            elif expr.datatype in(Datatypes.FLOAT, Datatypes.INT):
+            elif expr.datatype in (Datatypes.FLOAT, Datatypes.INT):
                 val = None
-                val1 = int(new_left.value.literal) if expr.datatype is Datatypes.INT else float(new_left.value.literal)
-                val2 = int(new_right.value.literal) if expr.datatype is Datatypes.INT else float(new_right.value.literal)
+                val1 = (
+                    int(new_left.value.literal)
+                    if expr.datatype is Datatypes.INT
+                    else float(new_left.value.literal)
+                )
+                val2 = (
+                    int(new_right.value.literal)
+                    if expr.datatype is Datatypes.INT
+                    else float(new_right.value.literal)
+                )
 
                 try:
                     if expr.operator.type in self.OPERATIONS:
@@ -249,17 +274,28 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
                         val = int(val) if expr.datatype is Datatypes.INT else float(val)
                 except (ValueError, ZeroDivisionError) as e:
                     if isinstance(e, ZeroDivisionError):
-                        raise SemanticError("Division by zero is not allowed", expr.location[0], expr.location[1])
+                        raise SemanticError(
+                            "Division by zero is not allowed",
+                            expr.location[0],
+                            expr.location[1],
+                        )
                     val = None
-                
+
                 if val is not None:
-                    val = Token(TokenType.INT if expr.datatype is Datatypes.INT else TokenType.FLOAT, str(val), val, line_no=expr.location[0], file_no=expr.location[1])
-                
+                    val = Token(
+                        (
+                            TokenType.INT
+                            if expr.datatype is Datatypes.INT
+                            else TokenType.FLOAT
+                        ),
+                        str(val),
+                        val,
+                        line_no=expr.location[0],
+                        file_no=expr.location[1],
+                    )
+
             if val is not None:
-                obj = Constant(
-                    value=val,
-                    location=expr.location
-                )
+                obj = Constant(value=val, location=expr.location)
                 obj.datatype = expr.datatype
                 return obj
 
@@ -305,7 +341,7 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
         )
         obj.datatype = expr.datatype
         return obj
-    
+
     def visit_inbuiltfunctionarg2_expr(self, expr: InbuiltFunctionArg2):
         val1 = expr.val1.accept(self)
         val2 = expr.val2.accept(self)
@@ -317,20 +353,18 @@ class ConstantFoldingPass(StmtVisitor, ExprVisitor):
         )
         obj.datatype = expr.datatype
         return obj
-    
-    
-    def visit_inbuiltfunctionarg0_expr(self, expr : InbuiltFunctionArg0):
+
+    def visit_inbuiltfunctionarg0_expr(self, expr: InbuiltFunctionArg0):
         obj = InbuiltFunctionArg0(
             expr.type,
             location=expr.location,
         )
         obj.datatype = expr.datatype
         return obj
-    
-    
+
     def visit_functiondeclarationstmt_stmt(self, expr):
         return expr
-    
+
     def visit_stringslice_expr(self, expr: StringSlice):
         value = expr.value.accept(self)
         left = expr.left.accept(self) if expr.left else None
