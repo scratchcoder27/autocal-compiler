@@ -27,7 +27,8 @@
 #define ARRAY_SET(name, idx, val) \
     name&setval = array_pad(toStr(val), name&size) \n \
     name&setpos = ((idx) + 1) * name&size \n \
-    name = name[:name&setpos] + name&setval + name[(name&setpos + name&size):]
+    name = ((name + "␀")[:name&setpos] + name&setval + (name + "␀")[(name&setpos + name&size):]) \n \
+    name = name[:(len(name) - 1)]
 
 #define ARRAY_GET_RAW(name) \
     (name)
