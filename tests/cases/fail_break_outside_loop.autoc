@@ -1,0 +1,5 @@
+// EXPECT_FAIL: Could not find matching loop or switch for break statement
+#pragma clockspeed 20
+
+var z = 1
+break

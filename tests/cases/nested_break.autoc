@@ -1,0 +1,10 @@
+#pragma clockspeed 20
+
+var found = 0
+for (var i = 0; i < 5; i++):
+    for (var j = 0; j < 5; j++):
+        if i * j == 6:
+            found = 1
+            break
+    if found == 1:
+        break

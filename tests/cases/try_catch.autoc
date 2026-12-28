@@ -1,0 +1,11 @@
+// FLAGS: --autocal-ignore-errors
+#pragma clockspeed 20
+#include <exception>
+
+var items = 0
+try:
+    items = toInt(pop())
+catch BUFFER_EMPTY_EXCEPTION as err:
+    items = 0
+catch any:
+    items = -1

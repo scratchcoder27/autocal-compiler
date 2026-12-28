@@ -1,0 +1,7 @@
+// EXPECT_FAIL: Case value of type STRING does not match switch subject of type INT
+#pragma clockspeed 20
+
+var n = 1
+switch n:
+    case "one":
+        n = 1

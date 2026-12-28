@@ -1,0 +1,7 @@
+#pragma clockspeed 20
+
+var count = 0
+while count < 10:
+    count++
+    if count == 5:
+        break

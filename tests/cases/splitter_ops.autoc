@@ -1,0 +1,6 @@
+#pragma clockspeed 20
+
+set_splitter(";")
+var data = "cats;dogs;birds"
+var count = splitlen(data)
+var second = split(data, 1)

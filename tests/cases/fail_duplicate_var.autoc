@@ -1,0 +1,5 @@
+// EXPECT_FAIL: Variable 'dup' is already declared in this scope
+#pragma clockspeed 20
+
+var dup = 1
+var dup = 2

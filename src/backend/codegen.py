@@ -569,22 +569,19 @@ class CodeGenerator(ExprVisitor, StmtVisitor):
         prefix = self.next_label("try")
         catch_lbl, end_lbl = f"{prefix}_catch", f"{prefix}_end"
 
-        # resolve handler names up front
         names, seen = [], set()
         for h in stmt.handlers:
-            if h.name is not None:
-                self.scopes = Scope(self.scopes)
-                var = h.name.lexeme
-                modifier = self._next_modifier(var)
-                self._define_var(var, Datatypes.STRING, modifier)
-                self.add_stmt("load", "last_error")
-                self.add_stmt("save", self._mangled_name(var))
-                
+            if h.is_any:
+                names.append(None)
+                continue
+
             if not isinstance(h.code, Constant) or h.code.value.type is not TokenType.INT:
                 raise CodeGenException("Catch number must be an integer literal", *h.location)
+
             entry = AUTOCAL_STATUSES.get(h.code.value.literal)
             if entry is None:
                 raise CodeGenException(f"Unknown catch number {h.code.value.literal}", *h.location)
+
             name, is_error = entry
             if not is_error:
                 raise CodeGenException(

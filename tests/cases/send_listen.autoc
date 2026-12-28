@@ -1,0 +1,5 @@
+#pragma clockspeed 20
+
+var value = listen("input")
+send(value + "!", "output")
+endtick

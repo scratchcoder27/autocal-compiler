@@ -1,0 +1,8 @@
+#pragma clockspeed 20
+
+var a = 5
+var b = 0
+var pick = a > 3 ? 100 : 200
+var both = (a > 3) and (b == 0)
+var either = (a < 3) or (b == 0)
+var neg = not (a == 5)

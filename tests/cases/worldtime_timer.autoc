@@ -1,0 +1,7 @@
+#pragma clockspeed 20
+
+var start = worldtime()
+var counter = 0
+while counter < 100:
+    counter++
+var elapsed = worldtime() - start

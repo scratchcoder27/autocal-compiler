@@ -1,0 +1,11 @@
+#pragma clockspeed 20
+
+var n = 0
+do:
+    n++
+while n < 5
+
+var m = 10
+do:
+    m--
+while m > 100

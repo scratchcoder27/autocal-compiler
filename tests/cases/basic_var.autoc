@@ -1,0 +1,6 @@
+#pragma clockspeed 20
+
+var a = 3
+var b = 4.5
+var c = "hello"
+var d = a + 2

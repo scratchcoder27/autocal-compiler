@@ -1,0 +1,12 @@
+#pragma clockspeed 20
+
+var mode = 2
+
+switch mode:
+    case 1:
+        mode = 10
+    case 2:
+        mode = 20
+        break
+    case 3:
+        mode = 30

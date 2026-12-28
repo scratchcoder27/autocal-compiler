@@ -1,0 +1,12 @@
+#pragma clockspeed 20
+
+var command = "stop"
+
+switch command:
+    case "start":
+        command = "running"
+    case "stop":
+        command = "halted"
+        break
+    case "pause":
+        command = "paused"

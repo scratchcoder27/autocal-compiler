@@ -1,0 +1,7 @@
+#pragma clockspeed 20
+
+var word = "horseshoe"
+var head = word[:4]
+var tail = word[5:]
+var middle = word[2:6]
+var letter = word[0]

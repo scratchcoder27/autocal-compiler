@@ -1,0 +1,5 @@
+// EXPECT_FAIL: Cannot assign STRING to variable 'x' of type INT
+#pragma clockspeed 20
+
+var x = 5
+x = "oops"

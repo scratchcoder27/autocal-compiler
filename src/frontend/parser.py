@@ -6,13 +6,11 @@ from tokens import Token
 from token_types import TokenType
 from datatypes import Datatypes
 
-
 class ParseError(Exception):
     def __init__(self, message: str, line_no: int | None = None, file_no: int | None = None):
         super().__init__(message)
         self.line_no = line_no
         self.file_no = file_no
-
 
 class Parser:
     def __init__(self):

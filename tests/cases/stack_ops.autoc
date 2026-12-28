@@ -1,0 +1,10 @@
+#pragma clockspeed 20
+#pragma native_callstack false
+
+push(1)
+push(2)
+push(3)
+
+var top = pop()
+var peeked = peek()
+var next = pop()

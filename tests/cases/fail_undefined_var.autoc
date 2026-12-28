@@ -1,0 +1,5 @@
+// EXPECT_FAIL: Variable 'missing' is not defined
+#pragma clockspeed 20
+
+var total = 0
+total = total + missing

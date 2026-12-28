@@ -1,0 +1,7 @@
+#pragma clockspeed 20
+
+var x1 = 3
+__asm__:
+    load <<x>>
+    send "test"
+[x : x1]
