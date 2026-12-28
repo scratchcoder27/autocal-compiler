@@ -117,17 +117,13 @@ def parsing(lexed_tokens : list[lexer.Token]) -> Program:
 # MARK: SEMANTIC ANALYSIS
 def semantic_analysis(program: Program, options) -> Program:
     try:
-        analyzed_program = loop_labelling.LoopLabellingPass().label(program)
+        program = loop_labelling.LoopLabellingPass().transform(program)
 
         typechecker = TypeCheckingPass()
-        analyzed_program = typechecker.check(analyzed_program, options)
+        program = typechecker.check(program, options)
 
-        # print(typechecker.call_graph)
-
-        dce = DeadFunctionEliminationPass(typechecker.call_graph)
-        analyzed_program = dce.eliminate(analyzed_program)
-
-        analyzed_program = ConstantFoldingPass().fold(analyzed_program)
+        program = DeadFunctionEliminationPass(typechecker.call_graph).transform(program)
+        program = ConstantFoldingPass().transform(program)
 
     except (loop_labelling.SemanticError, SemanticError, TypeError) as e:
         if isinstance(e, TypeError):
@@ -135,7 +131,7 @@ def semantic_analysis(program: Program, options) -> Program:
         else:
             raise CompileError(f"{colors.BRIGHT_RED}Semantic error: {colors.BRIGHT_BLUE}{e}{colors.RESET}", line_no=e.line_no, file_no=e.file_no)
 
-    return analyzed_program
+    return program
 
 # MARK: CODEGEN
 def code_generation(program: Program, options : dict = {}, file_nos = []) -> list:

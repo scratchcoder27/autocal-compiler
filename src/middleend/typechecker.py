@@ -1,6 +1,7 @@
 from astdefs.ast_nodes import Assembly, Block, Function, VariableDeclaration, Program
 from astdefs.stmt import *
 from astdefs.expr import *
+from middleend.transformer import Transformer
 from token_types import TokenType
 from scope import Scope
 from variable import Variable
@@ -18,7 +19,7 @@ class TypeError(Exception):
         self.line_no = line_no
 
 
-class TypeCheckingPass(StmtVisitor, ExprVisitor):
+class TypeCheckingPass(Transformer):
     def __init__(self):
         self.options = dict()
         self.scope = Scope()
@@ -178,10 +179,6 @@ class TypeCheckingPass(StmtVisitor, ExprVisitor):
         
         return Return(new_expr, location=stmt.location)
 
-    def visit_compound_stmt(self, stmt):
-        new_block = stmt.block.accept(self)
-        return Compound(new_block, location=stmt.location)
-
     def visit_block_stmts(self, stmt):
         self._enter_scope()
         self.function_declarations_stack.append([])
@@ -226,50 +223,6 @@ class TypeCheckingPass(StmtVisitor, ExprVisitor):
             new_init,
             location=stmt.location,
         )
-
-    def visit_expression_stmt(self, stmt):
-        new_expr = stmt.expression.accept(self)
-        return Expression(new_expr, location=stmt.location)
-
-    def visit_ifstmt_stmt(self, stmt):
-        new_cond = stmt.expression.accept(self)
-        new_then = stmt.then.accept(self)
-        new_else = stmt.Else.accept(self) if stmt.Else else None
-        return IfStmt(
-            new_cond,
-            new_then,
-            new_else,
-            location=stmt.location,
-        )
-
-    def visit_while_stmt(self, stmt):
-        new_cond = stmt.condition.accept(self)
-        new_body = stmt.body.accept(self)
-        new_update = stmt.update.accept(self) if stmt.update is not None else None
-        return While(new_cond, new_body, stmt.label,
-                    update=new_update, location=stmt.location)
-
-    def visit_dowhile_stmt(self, stmt):
-        new_cond = stmt.condition.accept(self)
-        new_body = stmt.body.accept(self)
-        return DoWhile(
-            new_cond,
-            new_body,
-            stmt.label,
-            location=stmt.location,
-        )
-
-    def visit_break_stmt(self, stmt):
-        return Break(stmt.label, location=stmt.location)
-
-    def visit_continue_stmt(self, stmt):
-        return Continue(stmt.label, location=stmt.location)
-
-    def visit_null_stmt(self, stmt):
-        return stmt
-
-    def visit_inbuiltstatementnoarg_stmt(self, expr):
-        return expr
 
     def visit_sendstatement_stmt(self, expr: SendStatement):
         name: Expr = expr.name.accept(self)
