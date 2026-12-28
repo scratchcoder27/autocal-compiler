@@ -120,7 +120,7 @@ def semantic_analysis(program: Program, options) -> Program:
         analyzed_program = loop_labelling.LoopLabellingPass().label(program)
 
         typechecker = TypeCheckingPass()
-        analyzed_program = typechecker.check(program, options)
+        analyzed_program = typechecker.check(analyzed_program, options)
 
         # print(typechecker.call_graph)
 

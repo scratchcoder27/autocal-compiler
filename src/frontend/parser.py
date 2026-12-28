@@ -165,7 +165,7 @@ class Parser:
         self.advance()
         name = self.consume(
             TokenType.IDENTIFIER,
-            "Expected valid Identifier in variable name declaration "
+            error="Expected valid Identifier in variable name declaration "
             "(Must start with letter, only alphanumeric characters or `_`)"
         )
 
